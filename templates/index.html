@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Birthday Celebration</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.2/p5.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.2/addons/p5.sound.min.js"></script>
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body class="bg-gradient-to-r from-pink-200 via-purple-200 to-blue-200 flex items-center justify-center min-h-screen">
+  <div id="container" class="text-center">
+    <!-- Cake Canvas -->
+    <div id="cake-canvas" class="mb-4"></div>
+    <!-- Blow Candle Button -->
+    <button id="blow-candle" class="bg-pink-500 text-white px-6 py-3 rounded-full text-lg font-semibold hover:bg-pink-600 transition duration-300 mb-4 hidden">Blow the Candle</button>
+    <!-- Shayari Section -->
+    <div id="shayari-section" class="hidden">
+      <div id="shayari-carousel" class="relative w-full max-w-2xl mx-auto">
+        <div class="overflow-hidden">
+          <div class="flex transition-transform duration-300" id="shayari-slide-container">
+            <!-- slides added dynamically -->
+          </div>
+        </div>
+        <button id="prev-shayari" class="absolute left-0 top-1/2 bg-gray-800 text-white p-2 rounded-full transform -translate-y-1/2">Prev</button>
+        <button id="next-shayari" class="absolute right-0 top-1/2 bg-gray-800 text-white p-2 rounded-full transform -translate-y-1/2">Next</button>
+      </div>
+    </div>
+    <!-- Image Section -->
+    <div id="image-section" class="hidden mt-4">
+      <div id="image-carousel" class="relative w-full max-w-2xl mx-auto">
+        <div class="overflow-hidden">
+          <div class="flex transition-transform duration-300" id="image-slide-container">
+          <div class="min-w-full">
+            <img src="{{ url_for('static', filename='olds/bday1.jpg') }}" alt="bday1" class="w-full h-auto">
+          </div>
+          <div class="min-w-full">
+            <img src="{{ url_for('static', filename='olds/bday2.jpg') }}" alt="bday2" class="w-full h-auto">
+          </div>
+          <div class="min-w-full">
+            <img src="{{ url_for('static', filename='olds/bday3.jpg') }}" alt="bday3" class="w-full h-auto">
+          </div>
+          <div class="min-w-full">
+            <img src="{{ url_for('static', filename='olds/bday4.jpg') }}" alt="bday4" class="w-full h-auto">
+          </div>
+          <div class="min-w-full">
+            <img src="{{ url_for('static', filename='olds/bday5.jpg') }}" alt="bday5" class="w-full h-auto">
+          </div>
+
+          </div>
+        </div>
+        <button id="prev-image" class="absolute left-0 top-1/2 bg-gray-800 text-white p-2 rounded-full transform -translate-y-1/2">Prev</button>
+        <button id="next-image" class="absolute right-0 top-1/2 bg-gray-800 text-white p-2 rounded-full transform -translate-y-1/2">Next</button>
+      </div>
+    </div>
+    <!-- Song Section -->
+    <div id="song-section" class="hidden mt-4">
+      <audio id="song" src="/static/surprise.mp3"></audio>
+      <div class="flex justify-center space-x-4">
+        <button id="play-pause" class="bg-blue-500 text-white px-4 py-2 rounded-full hover:bg-blue-600 transition duration-300">Play</button>
+        <button id="skip-song" class="bg-blue-500 text-white px-4 py-2 rounded-full hover:bg-blue-600 transition duration-300">Skip Song</button>
+      </div>
+    </div>
+    <!-- Video Section -->
+    <div id="video-section" class="hidden mt-4">
+      <video id="video-player" controls autoplay class="mx-auto max-w-full h-auto">
+        <source src="/static/video.mp4" type="video/mp4">
+        Your browser does not support the video tag.
+      </video>
+    </div>
+  </div>
+
+  <script>
+    let blowSound;
+    let candleLit = true;
+    let shayaris = [];
+    let currentShayari = 0;
+    let currentImage = 0;
+    const imageCount = 5;
+
+    // Fetch shayaris from back-end with error handling
+    fetch('/api/shayaris')
+      .then(response => {
+        if (!response.ok) throw new Error('Failed to fetch shayaris');
+        return response.json();
+      })
+      .then(data => {
+        shayaris = data;
+        console.log('Shayaris loaded:', shayaris);
+        populateShayariSlides();
+      })
+      .catch(error => {
+        console.error('Error fetching shayaris:', error);
+        // Fallback shayaris
+        shayaris = ["Fallback shayari 1", "Fallback shayari 2", "Fallback shayari 3"];
+        populateShayariSlides();
+      });
+
+    function populateShayariSlides() {
+      const slideContainer = document.getElementById('shayari-slide-container');
+      shayaris.forEach(sh => {
+        const slide = document.createElement('div');
+        slide.classList.add('min-w-full', 'text-center');
+        const p = document.createElement('p');
+        p.classList.add('text-2xl', 'font-cursive', 'text-purple-800', 'p-4');
+        p.innerText = sh;
+        slide.appendChild(p);
+        slideContainer.appendChild(slide);
+      });
+    }
+
+    function showShayari(index) {
+      const container = document.getElementById('shayari-slide-container');
+      container.style.transform = `translateX(-${index * 100}%)`;
+    }
+
+    function showImage(index) {
+      const container = document.getElementById('image-slide-container');
+      container.style.transform = `translateX(-${index * 100}%)`;
+    }
+
+    function preload() {
+      try {
+        blowSound = loadSound('/static/blow.mp3', () => console.log('Blow sound loaded'), (err) => console.error('Failed to load blow.mp3:', err));
+      } catch (err) {
+        console.error('Error in preload:', err);
+      }
+    }
+
+let cakeCanvas;
+
+function setup() {
+  try {
+    // Cake Canvas
+    cakeCanvas = createCanvas(400, 400);
+    cakeCanvas.parent('cake-canvas');
+
+    document.getElementById('blow-candle').classList.remove('hidden');
+  } catch (err) {
+    console.error('Error in setup:', err);
+  }
+}
+
+function draw() {
+  try {
+    // Draw Cake
+    if (candleLit) {
+      background(255);
+      fill(210, 105, 30);
+      rect(100, 200, 200, 150, 20); // Cake base
+      fill(255, 182, 193);
+      rect(100, 150, 200, 50, 20); // Icing
+      fill(255);
+      rect(190, 100, 20, 50); // Candle
+      fill(255, 165, 0);
+      ellipse(200, 90, 20, 30); // Flame
+    }
+  } catch (err) {
+    console.error('Error in draw:', err);
+  }
+}
+
+    document.getElementById('blow-candle').addEventListener('click', () => {
+      try {
+        if (candleLit) {
+          blowSound.play();
+          candleLit = false;
+          document.getElementById('blow-candle').classList.add('hidden');
+          document.getElementById('cake-canvas').classList.add('hidden');
+          document.getElementById('shayari-section').classList.remove('hidden');
+          showShayari(0);
+        }
+      } catch (err) {
+        console.error('Error in blow-candle click:', err);
+        // Fallback: Force show shayari section
+        document.getElementById('blow-candle').classList.add('hidden');
+        document.getElementById('cake-canvas').classList.add('hidden');
+        document.getElementById('shayari-section').classList.remove('hidden');
+        showShayari(0);
+      }
+    });
+
+    // Shayari carousel controls
+    document.getElementById('prev-shayari').addEventListener('click', () => {
+      if (currentShayari > 0) {
+        currentShayari--;
+        showShayari(currentShayari);
+      }
+    });
+
+    document.getElementById('next-shayari').addEventListener('click', () => {
+      if (currentShayari < shayaris.length - 1) {
+        currentShayari++;
+        showShayari(currentShayari);
+      } else {
+        document.getElementById('shayari-section').classList.add('hidden');
+        document.getElementById('image-section').classList.remove('hidden');
+        showImage(0);
+      }
+    });
+
+    // Shayari swipe
+    let shayariTouchStartX = 0;
+    let shayariTouchEndX = 0;
+    const shayariCarousel = document.getElementById('shayari-carousel');
+    shayariCarousel.addEventListener('touchstart', e => {
+      shayariTouchStartX = e.changedTouches[0].screenX;
+    });
+    shayariCarousel.addEventListener('touchend', e => {
+      shayariTouchEndX = e.changedTouches[0].screenX;
+      if (shayariTouchStartX - shayariTouchEndX > 50) {
+        // swipe left, next
+        if (currentShayari < shayaris.length - 1) {
+          currentShayari++;
+          showShayari(currentShayari);
+        } else {
+          document.getElementById('shayari-section').classList.add('hidden');
+          document.getElementById('image-section').classList.remove('hidden');
+          showImage(0);
+        }
+      } else if (shayariTouchEndX - shayariTouchStartX > 50) {
+        // swipe right, prev
+        if (currentShayari > 0) {
+          currentShayari--;
+          showShayari(currentShayari);
+        }
+      }
+    });
+
+    // Image carousel controls
+    document.getElementById('prev-image').addEventListener('click', () => {
+      if (currentImage > 0) {
+        currentImage--;
+        showImage(currentImage);
+      }
+    });
+
+    document.getElementById('next-image').addEventListener('click', () => {
+      if (currentImage < imageCount - 1) {
+        currentImage++;
+        showImage(currentImage);
+      } else {
+        showSongSection();
+      }
+    });
+
+    // Image swipe
+    let imageTouchStartX = 0;
+    let imageTouchEndX = 0;
+    const imageCarousel = document.getElementById('image-carousel');
+    imageCarousel.addEventListener('touchstart', e => {
+      imageTouchStartX = e.changedTouches[0].screenX;
+    });
+    imageCarousel.addEventListener('touchend', e => {
+      imageTouchEndX = e.changedTouches[0].screenX;
+      if (imageTouchStartX - imageTouchEndX > 50) {
+        // swipe left, next
+        if (currentImage < imageCount - 1) {
+          currentImage++;
+          showImage(currentImage);
+        } else {
+          showSongSection();
+        }
+      } else if (imageTouchEndX - imageTouchStartX > 50) {
+        // swipe right, prev
+        if (currentImage > 0) {
+          currentImage--;
+          showImage(currentImage);
+        }
+      }
+    });
+
+    function showSongSection() {
+      try {
+        document.getElementById('image-section').classList.add('hidden');
+        document.getElementById('song-section').classList.remove('hidden');
+        let song = document.getElementById('song');
+        song.play().catch(err => console.error('Error playing song:', err));
+        document.getElementById('play-pause').innerText = 'Pause';
+        song.onended = function() {
+          document.getElementById('song-section').classList.add('hidden');
+          document.getElementById('video-section').classList.remove('hidden');
+          let video = document.getElementById('video-player');
+          video.play().catch(err => console.error('Error playing video:', err));
+        };
+      } catch (err) {
+        console.error('Error in showSongSection:', err);
+      }
+    }
+
+    document.getElementById('play-pause').addEventListener('click', () => {
+      try {
+        let song = document.getElementById('song');
+        if (song.paused) {
+          song.play().catch(err => console.error('Error playing song:', err));
+          document.getElementById('play-pause').innerText = 'Pause';
+        } else {
+          song.pause();
+          document.getElementById('play-pause').innerText = 'Play';
+        }
+      } catch (err) {
+        console.error('Error in play-pause click:', err);
+      }
+    });
+
+    document.getElementById('skip-song').addEventListener('click', () => {
+      try {
+        let song = document.getElementById('song');
+        song.pause();
+        document.getElementById('song-section').classList.add('hidden');
+        document.getElementById('video-section').classList.remove('hidden');
+        let video = document.getElementById('video-player');
+        video.play().catch(err => console.error('Error playing video:', err));
+      } catch (err) {
+        console.error('Error in skip-song click:', err);
+      }
+    });
+
+  </script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;700&display=swap');
+    .font-cursive {
+      font-family: 'Dancing Script', cursive;
+    }
+  </style>
+</body>
+</html>
